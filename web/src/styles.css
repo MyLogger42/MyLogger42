@@ -219,14 +219,18 @@ input:-webkit-autofill:focus {
   font-size: 12px;
 }
 
+/* --- log list: dense terminal rows ---------------------------------- */
+
 .log-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  background: var(--bg-elevated);
+  background: var(--bg-row);
   border: 1px solid var(--border);
   border-radius: 6px;
-  overflow: hidden;
+  /* clip, not hidden: hidden makes the list a scroll container and
+     the sticky day dividers would never stick against page scroll. */
+  overflow: clip;
 }
 
 .log-list-empty {
@@ -238,52 +242,108 @@ input:-webkit-autofill:focus {
   text-align: center;
 }
 
+.log-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 12px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .log-row + .log-row {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid rgba(51, 65, 85, 0.5);
 }
 
 .log-row-summary {
   width: 100%;
   display: grid;
-  grid-template-columns: 170px 80px 160px 1fr auto;
+  grid-template-columns: 96px 3.5ch 140px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   text-align: left;
-  padding: 10px 12px;
-  background: var(--bg-row);
+  padding: 4px 12px;
+  background: transparent;
   border: 0;
-  border-left: 4px solid transparent;
+  border-radius: 0;
   color: var(--fg);
   cursor: pointer;
   font-weight: 400;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
 }
 
-.log-row:nth-child(even) .log-row-summary {
-  background: var(--bg-row-alt);
+/* Order matters: hot tint first, so hover and open state win over it. */
+.log-row-hot .log-row-summary {
+  background: rgba(220, 38, 38, 0.08);
 }
 
-.log-row-summary:hover {
-  background: rgba(56, 189, 248, 0.08);
+.log-row-summary:hover,
+.log-row-summary:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.06);
+}
+
+.log-row-open .log-row-summary,
+.log-row-open .log-row-summary:hover:not(:disabled) {
+  background: var(--bg-elevated);
 }
 
 .log-row-time {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--fg-muted);
   font-size: 12px;
 }
 
 .log-row-service {
-  font-weight: 600;
+  color: var(--accent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.log-row-body {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
 .log-row-message {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  flex: 0 1 auto;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Chips shrink and vanish before the message does. */
+.log-row-meta {
+  flex: 0 100 auto;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.meta-chip {
+  color: var(--fg-placeholder);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.level-tag {
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+.level-tag-filled {
+  border-radius: 3px;
+  padding: 0 2px;
 }
 
 .level-badge {
@@ -296,12 +356,10 @@ input:-webkit-autofill:focus {
   min-width: 70px;
 }
 
-.log-row-open .log-row-summary {
-  background: var(--bg);
-}
+/* --- log detail ------------------------------------------------------ */
 
 .log-detail {
-  padding: 16px;
+  padding: 14px 16px 16px;
   background: var(--bg);
   border-top: 1px solid var(--border);
   display: flex;
@@ -316,37 +374,145 @@ input:-webkit-autofill:focus {
   flex-wrap: wrap;
 }
 
+.log-detail-service {
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .log-detail-id {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--fg-muted);
   font-size: 12px;
 }
 
+.log-detail-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.btn-quiet {
+  background: transparent;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  color: var(--fg);
+}
+
 .log-detail-grid {
   display: grid;
-  grid-template-columns: 120px 1fr;
-  gap: 4px 16px;
+  grid-template-columns: 100px 1fr;
+  gap: 6px 16px;
   margin: 0;
 }
 
-.log-detail-grid dt {
+.log-detail-grid dt,
+.log-detail-meta h4 {
   color: var(--fg-muted);
   text-transform: uppercase;
   font-size: 11px;
   letter-spacing: 0.05em;
+  font-weight: 400;
+  margin: 0;
 }
 
 .log-detail-grid dd {
   margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.log-detail-utc,
+.log-detail-lag {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.log-detail-lag {
+  color: #eab308;
 }
 
 .log-detail-message {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.log-detail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.log-detail-empty {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.meta-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.meta-table th,
+.meta-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+  text-align: left;
+  vertical-align: top;
+}
+
+.meta-table th {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+.meta-table td {
+  word-break: break-word;
+}
+
+.meta-number {
+  color: #c4b5fd;
+}
+
+.meta-boolean,
+.meta-null,
+.meta-undefined {
+  color: #f0abfc;
+}
+
+.meta-json {
+  margin: 0;
   white-space: pre-wrap;
 }
 
+.log-detail-meta summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
 .log-detail-json {
-  margin: 0;
+  margin: 6px 0 0;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -354,6 +520,16 @@ input:-webkit-autofill:focus {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   overflow-x: auto;
+}
+
+@media (max-width: 720px) {
+  .log-row-summary {
+    grid-template-columns: 80px 3.5ch minmax(0, 1fr) auto;
+  }
+  .log-row-service,
+  .log-row-meta {
+    display: none;
+  }
 }
 
 .pager {
@@ -433,6 +609,30 @@ input:-webkit-autofill:focus {
 
 .project-switcher {
   min-width: 180px;
+}
+
+/* Narrow screens: header wraps — brand, switcher, user, logout on the
+   first line; the nav tabs drop to their own full-width line. */
+@media (max-width: 720px) {
+  .app-header {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 10px 16px;
+  }
+  .project-switcher {
+    flex: 1;
+    min-width: 0;
+  }
+  .app-spacer {
+    display: none;
+  }
+  .app-nav {
+    order: 1;
+    width: 100%;
+  }
+  .app-main {
+    padding: 16px;
+  }
 }
 
 /* Login --------------------------------------------------------------- */
@@ -691,7 +891,7 @@ input:-webkit-autofill:focus {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 0 6px;
   border-radius: 999px;
   background: rgba(56, 189, 248, 0.16);
   color: var(--accent);

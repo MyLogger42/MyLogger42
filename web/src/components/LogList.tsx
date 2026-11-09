@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { LogEntry } from '../api/types';
-import { LEVEL_COLORS, LevelBadge } from './LevelBadge';
+import { LevelBadge } from './LevelBadge';
 import { LogDetail } from './LogDetail';
 
 interface Props {
@@ -12,8 +12,14 @@ interface Props {
 }
 
 // LogList renders the result rows for the history page or the live
-// stream. Clicking a row toggles an inline LogDetail panel for that
-// entry; only one row is expanded at a time.
+// stream as dense, terminal-style lines: time-of-day, 3-letter level
+// tag, service, message and a short metadata preview. A divider row is
+// inserted whenever the local calendar day changes between neighbours,
+// so the date isn't repeated on every line. Comparing neighbours only
+// means it works for both desc (history) and asc (live tail) order.
+//
+// Clicking a row toggles an inline LogDetail panel for that entry; only
+// one row is expanded at a time.
 //
 // Consecutive entries with an identical (service, level, message) fold
 // into a single row carrying a ×N badge — a service retrying the same
@@ -34,53 +40,84 @@ export function LogList({
   }
 
   const groups = collapseRepeats ? groupAdjacent(items) : items.map((e) => [e]);
+  const rows: ReactNode[] = [];
+  let prevDay = '';
 
-  return (
-    <ul className="log-list">
-      {groups.map((group) => {
-        const entry = group[0];
-        const isOpen = expandedId === entry.id;
-        const accent = LEVEL_COLORS[entry.level]?.bg ?? '#6b7280';
-        const repeats = group.length;
-        return (
-          <li key={entry.id} className={`log-row ${isOpen ? 'log-row-open' : ''}`}>
-            <button
-              type="button"
-              className="log-row-summary"
-              style={{ borderLeftColor: accent }}
-              onClick={() => setExpandedId(isOpen ? null : entry.id)}
-              aria-expanded={isOpen}
-            >
-              <span className="log-row-time">{formatTimestamp(entry.timestamp)}</span>
-              <LevelBadge level={entry.level} />
-              <span className="log-row-service">{entry.service}</span>
-              <span className="log-row-message">{entry.message}</span>
-              {repeats > 1 ? (
-                <span
-                  className="log-row-repeat"
-                  aria-label={`repeated ${repeats} times in a row`}
-                >
-                  ×{repeats}
-                </span>
-              ) : null}
-            </button>
-            {isOpen ? (
-              repeats > 1 ? (
-                <div className="log-row-group">
-                  <div className="log-row-group-head">
-                    {repeats} consecutive identical entries
-                  </div>
-                  <LogList items={group} collapseRepeats={false} />
-                </div>
-              ) : (
-                <LogDetail entry={entry} onClose={() => setExpandedId(null)} />
-              )
-            ) : null}
-          </li>
+  for (const group of groups) {
+    const entry = group[0];
+    const isOpen = expandedId === entry.id;
+    const repeats = group.length;
+    const hot = entry.level === 'Error' || entry.level === 'Fatal';
+    const d = new Date(entry.timestamp);
+
+    if (collapseRepeats && !Number.isNaN(d.getTime())) {
+      const day = d.toDateString();
+      if (day !== prevDay) {
+        rows.push(
+          <li key={`day-${day}-${entry.id}`} className="log-day" role="presentation">
+            {formatDay(d)}
+          </li>,
         );
-      })}
-    </ul>
-  );
+        prevDay = day;
+      }
+    }
+
+    const meta = metaPreview(entry.metadata ?? {});
+
+    rows.push(
+      <li
+        key={entry.id}
+        className={`log-row ${isOpen ? 'log-row-open' : ''} ${hot ? 'log-row-hot' : ''}`}
+      >
+        <button
+          type="button"
+          className="log-row-summary"
+          onClick={() => setExpandedId(isOpen ? null : entry.id)}
+          aria-expanded={isOpen}
+        >
+          <span className="log-row-time" title={`${d.toLocaleString()} · ${entry.timestamp}`}>
+            {formatTime(d, entry.timestamp)}
+          </span>
+          <LevelBadge level={entry.level} compact />
+          <span className="log-row-service" title={entry.service}>
+            {entry.service}
+          </span>
+          <span className="log-row-body">
+            <span className="log-row-message">{entry.message}</span>
+            {meta.chips.length > 0 ? (
+              <span className="log-row-meta">
+                {meta.chips.map((c) => (
+                  <span key={c} className="meta-chip">
+                    {c}
+                  </span>
+                ))}
+                {meta.more > 0 ? <span className="meta-chip">+{meta.more}</span> : null}
+              </span>
+            ) : null}
+          </span>
+          {repeats > 1 ? (
+            <span className="log-row-repeat" aria-label={`repeated ${repeats} times in a row`}>
+              ×{repeats}
+            </span>
+          ) : (
+            <span />
+          )}
+        </button>
+        {isOpen ? (
+          repeats > 1 ? (
+            <div className="log-row-group">
+              <div className="log-row-group-head">{repeats} consecutive identical entries</div>
+              <LogList items={group} collapseRepeats={false} />
+            </div>
+          ) : (
+            <LogDetail entry={entry} onClose={() => setExpandedId(null)} />
+          )
+        ) : null}
+      </li>,
+    );
+  }
+
+  return <ul className="log-list">{rows}</ul>;
 }
 
 // groupAdjacent folds runs of identical entries. Identity is the exact
@@ -103,18 +140,43 @@ function sameShape(a: LogEntry, b: LogEntry): boolean {
   return a.service === b.service && a.level === b.level && a.message === b.message;
 }
 
-// formatTimestamp displays the entry timestamp in the user's local TZ
-// at second precision. The full RFC3339 string is still available in
-// the LogDetail panel.
-function formatTimestamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
+const MAX_CHIPS = 3;
+const MAX_VALUE = 24;
+
+// metaPreview turns the first few metadata fields into `key=value`
+// strings for the row. Nested values are shown as {…}/[…] — the detail
+// panel has the full thing.
+export function metaPreview(metadata: Record<string, unknown>): { chips: string[]; more: number } {
+  const entries = Object.entries(metadata);
+  const chips = entries.slice(0, MAX_CHIPS).map(([k, v]) => {
+    let s: string;
+    if (Array.isArray(v)) s = '[…]';
+    else if (v !== null && typeof v === 'object') s = '{…}';
+    else s = String(v);
+    if (s.length > MAX_VALUE) s = s.slice(0, MAX_VALUE - 1) + '…';
+    return `${k}=${s}`;
+  });
+  return { chips, more: Math.max(0, entries.length - MAX_CHIPS) };
+}
+
+const pad = (n: number, w = 2) => String(n).padStart(w, '0');
+
+// formatTime renders local HH:mm:ss.SSS. Built by hand: the Intl
+// fractionalSecondDigits option isn't in the ES2020 lib, and hour12:false
+// renders midnight as 24 in some locales.
+function formatTime(d: Date, raw: string): string {
+  if (Number.isNaN(d.getTime())) return raw;
+  return (
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+    `.${pad(d.getMilliseconds(), 3)}`
+  );
+}
+
+function formatDay(d: Date): string {
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
     year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
+    month: 'short',
+    day: 'numeric',
   });
 }
