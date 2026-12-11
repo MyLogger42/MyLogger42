@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { LogEntry } from '../api/types';
-import { LEVEL_COLORS, LevelBadge } from './LevelBadge';
+import { LevelBadge } from './LevelBadge';
 import { LogDetail } from './LogDetail';
 
 interface Props {
@@ -12,8 +12,14 @@ interface Props {
 }
 
 // LogList renders the result rows for the history page or the live
-// stream. Clicking a row toggles an inline LogDetail panel for that
-// entry; only one row is expanded at a time.
+// stream as dense, terminal-style lines: time-of-day, 3-letter level
+// tag, service, message and a short metadata preview. A divider row is
+// inserted whenever the local calendar day changes between neighbours,
+// so the date isn't repeated on every line. Comparing neighbours only
+// means it works for both desc (history) and asc (live tail) order.
+//
+// Clicking a row toggles an inline LogDetail panel for that entry; only
+// one row is expanded at a time.
 //
 // Consecutive entries with an identical (service, level, message) fold
 // into a single row carrying a ×N badge — a service retrying the same
@@ -34,73 +40,99 @@ export function LogList({
   }
 
   const groups = collapseRepeats ? groupAdjacent(items) : items.map((e) => [e]);
+  const rows: ReactNode[] = [];
+  let prevDay = '';
 
-  return (
-    <ul className="log-list">
-      {groups.map((group) => {
-        const entry = group[0];
-        const isOpen = expandedId === entry.id;
-        const accent = LEVEL_COLORS[entry.level]?.bg ?? '#6b7280';
-        const repeats = group.length;
-        const hasMetadata =
-          entry.metadata != null && Object.keys(entry.metadata).length > 0;
-        return (
-          <li key={entry.id} className={`log-row ${isOpen ? 'log-row-open' : ''}`}>
-            <button
-              type="button"
-              className="log-row-summary"
-              style={{ borderLeftColor: accent }}
-              onClick={() => setExpandedId(isOpen ? null : entry.id)}
-              aria-expanded={isOpen}
-            >
-              <span className="log-row-time" title={entry.timestamp}>
-                {formatTimestamp(entry.timestamp)}
-              </span>
-              <LevelBadge level={entry.level} />
-              <span className="log-row-service">{entry.service}</span>
-              <span className="log-row-content">
-                <span className="log-row-message">{entry.message}</span>
-                <MetadataChips metadata={entry.metadata} />
-              </span>
-              {hasMetadata || repeats > 1 ? (
-                <span className="log-row-badges">
-                  {hasMetadata ? (
-                    <span
-                      className="log-row-meta-badge"
-                      title="Has structured metadata"
-                      aria-label="has metadata"
-                    >
-                      {'{...}'}
-                    </span>
-                  ) : null}
-                  {repeats > 1 ? (
-                    <span
-                      className="log-row-repeat"
-                      aria-label={`repeated ${repeats} times in a row`}
-                    >
-                      ×{repeats}
-                    </span>
-                  ) : null}
-                </span>
-              ) : null}
-            </button>
-            {isOpen ? (
-              repeats > 1 ? (
-                <div className="log-row-group">
-                  <div className="log-row-group-head">
-                    {repeats} consecutive identical entries
-                  </div>
-                  <LogList items={group} collapseRepeats={false} />
-                </div>
-              ) : (
-                <LogDetail entry={entry} onClose={() => setExpandedId(null)} />
-              )
-            ) : null}
-          </li>
+  for (const group of groups) {
+    const entry = group[0];
+    const isOpen = expandedId === entry.id;
+    const repeats = group.length;
+    const hot = entry.level === 'Error' || entry.level === 'Fatal';
+    const d = new Date(entry.timestamp);
+
+    if (collapseRepeats && !Number.isNaN(d.getTime())) {
+      const day = d.toDateString();
+      if (day !== prevDay) {
+        rows.push(
+          <li key={`day-${day}-${entry.id}`} className="log-day" role="presentation">
+            {formatDay(d)}
+          </li>,
         );
-      })}
-    </ul>
-  );
+        prevDay = day;
+      }
+    }
+
+    const meta = metaPreview(entry.metadata ?? {});
+
+    rows.push(
+      <li
+        key={entry.id}
+        className={`log-row ${isOpen ? 'log-row-open' : ''} ${hot ? 'log-row-hot' : ''}`}
+      >
+        <button
+          type="button"
+          className="log-row-summary"
+          onClick={() => setExpandedId(isOpen ? null : entry.id)}
+          aria-expanded={isOpen}
+        >
+          <span
+            className="log-row-time"
+            title={Number.isNaN(d.getTime()) ? entry.timestamp : `${d.toLocaleString()} · ${entry.timestamp}`}
+          >
+            {formatTime(d, entry.timestamp)}
+          </span>
+          <LevelBadge level={entry.level} compact />
+          <span className="log-row-service" title={entry.service}>
+            {entry.service}
+          </span>
+          <span className="log-row-content">
+            <span className="log-row-message">{entry.message}</span>
+            {meta.chips.length > 0 ? (
+              <span className="log-row-meta">
+                {meta.chips.map(({ key, value }) => (
+                  <span
+                    key={key}
+                    className={`log-meta-chip${key === 'err' ? ' log-meta-chip-err' : ''}`}
+                    title={`${key}: ${value}`}
+                  >
+                    <span className="log-meta-key">{key}=</span>
+                    <span className="log-meta-val">{value}</span>
+                  </span>
+                ))}
+                {meta.more > 0 ? (
+                  <span className="log-meta-chip log-meta-more">+{meta.more}</span>
+                ) : null}
+              </span>
+            ) : null}
+          </span>
+          {repeats > 1 ? (
+            <span
+              className="log-row-repeat"
+              aria-label={`repeated ${repeats} times in a row`}
+            >
+              ×{repeats}
+            </span>
+          ) : (
+            <span />
+          )}
+        </button>
+        {isOpen ? (
+          repeats > 1 ? (
+            <div className="log-row-group">
+              <div className="log-row-group-head">
+                {repeats} consecutive identical entries
+              </div>
+              <LogList items={group} collapseRepeats={false} />
+            </div>
+          ) : (
+            <LogDetail entry={entry} onClose={() => setExpandedId(null)} />
+          )
+        ) : null}
+      </li>,
+    );
+  }
+
+  return <ul className="log-list">{rows}</ul>;
 }
 
 // groupAdjacent folds runs of identical entries. Identity is the exact
@@ -132,62 +164,69 @@ const PREVIEW_META_KEYS = [
   'duration',
 ] as const;
 
-function MetadataChips({ metadata }: { metadata: Record<string, unknown> }) {
-  if (!metadata) return null;
-  const chips: { key: string; value: string }[] = [];
+const MAX_CHIPS = 3;
+const MAX_VALUE = 24;
+
+// metaPreview surfaces up to 3 metadata fields as `key=value` previews,
+// putting common diagnostic keys first and falling back to whatever keys
+// are present. Nested values collapse to {…}/[…] — the detail panel
+// has the full thing.
+export function metaPreview(
+  metadata: Record<string, unknown>,
+): { chips: { key: string; value: string }[]; more: number } {
+  const ordered: [string, unknown][] = [];
+  const seen = new Set<string>();
   for (const key of PREVIEW_META_KEYS) {
-    if (!Object.prototype.hasOwnProperty.call(metadata, key)) continue;
-    const formatted = formatMetaValue(metadata[key]);
-    if (formatted !== null) {
-      chips.push({ key, value: formatted });
+    if (Object.prototype.hasOwnProperty.call(metadata, key)) {
+      ordered.push([key, metadata[key]]);
+      seen.add(key);
     }
   }
-  if (chips.length === 0) return null;
+  for (const [k, v] of Object.entries(metadata)) {
+    if (!seen.has(k)) ordered.push([k, v]);
+  }
 
-  return (
-    <span className="log-row-meta">
-      {chips.map(({ key, value }) => (
-        <span
-          key={key}
-          className={`log-meta-chip${key === 'err' ? ' log-meta-chip-err' : ''}`}
-          title={`${key}: ${value}`}
-        >
-          <span className="log-meta-key">{key}</span>
-          <span className="log-meta-val">{value}</span>
-        </span>
-      ))}
-    </span>
-  );
+  const formatted: { key: string; value: string }[] = [];
+  for (const [k, v] of ordered) {
+    const s = formatMetaValue(v);
+    if (s !== null) formatted.push({ key: k, value: s });
+  }
+
+  return {
+    chips: formatted.slice(0, MAX_CHIPS),
+    more: Math.max(0, formatted.length - MAX_CHIPS),
+  };
 }
 
 function formatMetaValue(value: unknown): string | null {
   if (value === null || value === undefined) return null;
-  if (typeof value === 'string') {
-    return value.length > 0 ? value : null;
-  }
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
-  }
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return null;
-  }
+  let s: string;
+  if (Array.isArray(value)) s = '[…]';
+  else if (typeof value === 'object') s = '{…}';
+  else s = String(value);
+  if (s.length === 0) return null;
+  if (s.length > MAX_VALUE) s = s.slice(0, MAX_VALUE - 1) + '…';
+  return s;
 }
 
-// formatTimestamp displays the entry timestamp in the user's local TZ
-// with millisecond precision (YYYY-MM-DD HH:mm:ss.SSS) so rapid events
-// within the same second are distinguishable. The full RFC3339 string
-// is available in the title tooltip and the LogDetail panel.
-function formatTimestamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  const ss = String(d.getSeconds()).padStart(2, '0');
-  const ms = String(d.getMilliseconds()).padStart(3, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}.${ms}`;
+const pad = (n: number, w = 2) => String(n).padStart(w, '0');
+
+// formatTime renders local HH:mm:ss.SSS. Built by hand: the Intl
+// fractionalSecondDigits option isn't in the ES2020 lib, and hour12:false
+// renders midnight as 24 in some locales.
+function formatTime(d: Date, raw: string): string {
+  if (Number.isNaN(d.getTime())) return raw;
+  return (
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+    `.${pad(d.getMilliseconds(), 3)}`
+  );
+}
+
+function formatDay(d: Date): string {
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 }
