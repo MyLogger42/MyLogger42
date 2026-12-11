@@ -46,19 +46,28 @@ export function AppShell() {
           MyLogger<span className="brand-accent">42</span>
         </Link>
         <ProjectSwitcher projects={projects} pageSection={pageSection} />
-        {params.slug ? (
-          <nav className="app-nav">
-            <NavLink to={`/projects/${params.slug}/logs`} className={navClass}>
-              Logs
+        <nav className="app-nav">
+          {params.slug ? (
+            <>
+              <NavLink to={`/projects/${params.slug}/logs`} className={navClass}>
+                Logs
+              </NavLink>
+              <NavLink to={`/projects/${params.slug}/live`} className={navClass}>
+                Live tail
+              </NavLink>
+              <NavLink to={`/projects/${params.slug}/settings`} className={navClass}>
+                Settings
+              </NavLink>
+            </>
+          ) : (
+            <NavLink to="/projects" end className={navClass}>
+              Projects
             </NavLink>
-            <NavLink to={`/projects/${params.slug}/live`} className={navClass}>
-              Live tail
-            </NavLink>
-            <NavLink to={`/projects/${params.slug}/settings`} className={navClass}>
-              Settings
-            </NavLink>
-          </nav>
-        ) : null}
+          )}
+          <NavLink to="/agent-access" className={navClass}>
+            MCP access
+          </NavLink>
+        </nav>
         <div className="app-user-actions">
           <span className="app-user">{user?.username}</span>
           <button

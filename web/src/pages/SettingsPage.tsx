@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { KeyRevealModal } from '../components/KeyRevealModal';
 import { KeysSection } from '../components/KeysSection';
+import { McpAccessPanel } from '../components/McpAccessPanel';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { useProject } from '../hooks/useProject';
 import { useProjectKeys } from '../hooks/useProjectKeys';
 import { useProjects } from '../hooks/useProjects';
 import type { IssuedKey, Project } from '../api/types';
 
-// SettingsPage is a per-project admin view. Three sections stacked:
+// SettingsPage is a per-project admin view. Four sections stacked:
 // project details (name + retention), ingest keys (table + issue),
-// and danger zone (archive / unarchive). Hard delete is CLI-only.
+// global MCP access tokens, and danger zone (archive / unarchive).
+// Hard delete is CLI-only.
 export function SettingsPage() {
   const { slug = '' } = useParams();
   const { project, status, update } = useProject(slug);
@@ -47,6 +49,11 @@ export function SettingsPage() {
           return issued;
         }}
         onRevoke={revoke}
+      />
+      <McpAccessPanel
+        projectSlug={project.slug}
+        projectName={project.name}
+        showFullLink={true}
       />
       <DangerZone project={project} onArchive={archive} onUnarchive={unarchive} />
 

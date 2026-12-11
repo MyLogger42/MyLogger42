@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { RequireAuth } from './components/RequireAuth';
 import { AUTH_EXPIRED } from './api/client';
+import { AgentAccessPage } from './pages/AgentAccessPage';
 import { LiveTailPage } from './pages/LiveTailPage';
 import { LoginPage } from './pages/LoginPage';
 import { LogsPage } from './pages/LogsPage';
@@ -14,6 +15,7 @@ import { SettingsPage } from './pages/SettingsPage';
 //   /login                         public, no shell
 //   /                              redirect — see RootRedirect below
 //   /projects                      shell + RequireAuth, lists projects
+//   /agent-access                  shell + RequireAuth, global MCP tokens & setup
 //   /projects/:slug                redirect to /projects/:slug/logs
 //   /projects/:slug/logs|live|settings  per-project pages inside shell
 //
@@ -40,6 +42,7 @@ export function App() {
       >
         <Route path="/" element={<RootRedirect />} />
         <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/agent-access" element={<AgentAccessPage />} />
         <Route path="/projects/:slug" element={<Navigate to="logs" replace />} />
         <Route path="/projects/:slug/logs" element={<LogsPage />} />
         <Route path="/projects/:slug/live" element={<LiveTailPage />} />

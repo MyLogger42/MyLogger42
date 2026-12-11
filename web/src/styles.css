@@ -968,9 +968,22 @@ input:-webkit-autofill:focus {
   padding: 16px;
 }
 
+.settings-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
 .settings-section h2 {
   margin: 0 0 12px;
   font-size: 16px;
+}
+
+.settings-section-head h2 {
+  margin: 0;
 }
 
 .settings-danger {
@@ -1483,4 +1496,140 @@ input:-webkit-autofill:focus {
   .filter-levels {
     grid-column: span 1;
   }
+}
+
+/* --- MCP access UI --------------------------------------------------- */
+
+.mcp-page-title {
+  margin: 0;
+}
+
+.mcp-page-subtitle {
+  margin: 4px 0 0;
+  color: var(--fg-muted);
+}
+
+.mcp-revoked-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.mcp-inline-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.mcp-inline-link:hover {
+  text-decoration: underline;
+}
+
+.mcp-endpoint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.mcp-endpoint-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.mcp-snippets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mcp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mcp-tab {
+  background: transparent;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mcp-tab:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.1);
+  color: var(--fg);
+}
+
+.mcp-tab-active,
+.mcp-tab-active:hover:not(:disabled) {
+  background: var(--accent);
+  color: #062a3b;
+  border-color: var(--accent);
+}
+
+.mcp-code-wrap {
+  position: relative;
+}
+
+.mcp-code-block {
+  padding-right: 68px;
+}
+
+.mcp-copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.mcp-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.mcp-link-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.mcp-link-card-body h2 {
+  margin: 0 0 4px;
+}
+
+.mcp-link-card-body p {
+  margin: 0;
+}
+
+.mcp-link-btn {
+  display: inline-block;
+  background: var(--accent);
+  color: #062a3b;
+  border-radius: 4px;
+  padding: 6px 12px;
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mcp-link-btn:hover {
+  background: var(--accent-strong);
+}
+
+.mcp-tools-table {
+  margin-bottom: 0;
 }

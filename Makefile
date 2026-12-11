@@ -8,6 +8,7 @@ all: build
 # packages whatever is in that directory at compile time.
 web:
 	cd web && npm install && npm run build
+	touch web/dist/.gitkeep
 
 # Build the Go binary. We invoke `web` first so the embed never picks
 # up a stale dist tree. Override BIN to change the output path.

@@ -318,8 +318,9 @@ find the noisy project, see which service started erroring, read the
 entries. It is **read-only** — no tool can write, delete or change
 settings.
 
-**1. Issue a token.** On the **Projects** page, under **Agent access
-(MCP)**, click **Issue new key**. Or from the CLI:
+**1. Issue a token.** Open **MCP access** (`/agent-access`) in the Web UI
+header — or the **Agent access tokens (MCP)** section on any project's
+**Settings** page — and click **Issue new token**. Or from the CLI:
 
 ```sh
 ./bin/mylogger42 admin issue-token --label=claude-laptop
