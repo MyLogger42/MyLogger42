@@ -5,7 +5,7 @@
 # data directory; SPA assets are embedded into the binary.
 
 # ---------- Stage 1: build the SPA ----------
-FROM node:20-alpine AS web-builder
+FROM node:24-alpine AS web-builder
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json* ./
 # Use npm ci for reproducible builds when package-lock.json is present;
@@ -15,7 +15,7 @@ COPY web/ ./
 RUN npm run build
 
 # ---------- Stage 2: build the Go binary ----------
-FROM golang:1.25-alpine AS go-builder
+FROM golang:1.27-alpine AS go-builder
 WORKDIR /src
 RUN apk add --no-cache git
 COPY go.mod go.sum* ./
@@ -30,7 +30,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags='-s -w' \
     -o /out/mylogger42 ./cmd/server
 
 # ---------- Stage 3: runtime ----------
-FROM alpine:3.20
+FROM alpine:3.23
 RUN apk add --no-cache ca-certificates tzdata && \
     addgroup -S app && adduser -S app -G app
 WORKDIR /app
