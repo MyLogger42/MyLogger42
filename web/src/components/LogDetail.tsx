@@ -7,22 +7,28 @@ interface Props {
   onClose?: () => void;
 }
 
-// LogDetail renders a single entry with its full metadata JSON. Used as
-// an expanded row inside LogList — not a route — to keep navigation in
-// the URL focused on the query, not the selection.
+type CopyTarget = 'message' | 'json';
+
+// LogDetail renders a single entry: header with actions, timestamps
+// (local + UTC + relative), the full message, and metadata as a
+// key/value table with the raw JSON one click away. Used as an expanded
+// row inside LogList — not a route — to keep navigation in the URL
+// focused on the query, not the selection.
 export function LogDetail({ entry, onClose }: Props) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<CopyTarget | null>(null);
+  const metadata = entry.metadata ?? {};
+  const metaEntries = Object.entries(metadata);
 
   const tsMs = Date.parse(entry.timestamp);
   const receivedMs = Date.parse(entry.receivedAt);
   const ingestLagMs =
     Number.isFinite(tsMs) && Number.isFinite(receivedMs) ? receivedMs - tsMs : null;
 
-  function copyJson() {
-    navigator.clipboard.writeText(JSON.stringify(entry, null, 2)).then(
+  function copy(target: CopyTarget, text: string) {
+    navigator.clipboard.writeText(text).then(
       () => {
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
+        setCopied(target);
+        window.setTimeout(() => setCopied(null), 1500);
       },
       () => {
         // Clipboard write can fail (insecure context, perms); ignore.
@@ -34,44 +40,88 @@ export function LogDetail({ entry, onClose }: Props) {
     <div className="log-detail">
       <header className="log-detail-header">
         <LevelBadge level={entry.level} />
+        <span className="log-detail-service">{entry.service}</span>
         <code className="log-detail-id">{entry.id}</code>
-        <button type="button" onClick={copyJson}>
-          {copied ? 'Copied' : 'Copy JSON'}
-        </button>
-        {onClose ? (
-          <button type="button" onClick={onClose}>
-            Close
+        <span className="log-detail-actions">
+          <button type="button" className="btn-quiet" onClick={() => copy('message', entry.message)}>
+            {copied === 'message' ? 'Copied' : 'Copy message'}
           </button>
-        ) : null}
+          <button
+            type="button"
+            className="btn-quiet"
+            onClick={() => copy('json', JSON.stringify(entry, null, 2))}
+          >
+            {copied === 'json' ? 'Copied' : 'Copy JSON'}
+          </button>
+          {onClose ? (
+            <button type="button" className="btn-quiet" onClick={onClose}>
+              Close
+            </button>
+          ) : null}
+        </span>
       </header>
+
       <dl className="log-detail-grid">
-        <dt>service</dt>
-        <dd>{entry.service}</dd>
         <dt>timestamp</dt>
         <dd>
-          {entry.timestamp}
-          <RelativeTime iso={entry.timestamp} />
+          <Instant iso={entry.timestamp} />
         </dd>
         <dt>received</dt>
         <dd>
-          {entry.receivedAt}
-          <RelativeTime iso={entry.receivedAt} />
+          <Instant iso={entry.receivedAt} />
+          {ingestLagMs !== null && ingestLagMs > 1000 ? (
+            <span className="log-detail-lag">{formatLag(ingestLagMs)} after timestamp</span>
+          ) : null}
         </dd>
-        {ingestLagMs !== null && ingestLagMs > 1000 ? (
-          <>
-            <dt>ingest lag</dt>
-            <dd className="log-detail-lag">{formatLag(ingestLagMs)}</dd>
-          </>
-        ) : null}
-        <dt>message</dt>
-        <dd className="log-detail-message">{entry.message}</dd>
       </dl>
-      <details open>
-        <summary>metadata</summary>
-        <pre className="log-detail-json">{JSON.stringify(entry.metadata, null, 2)}</pre>
-      </details>
+
+      <pre className="log-detail-message">{entry.message}</pre>
+
+      <section className="log-detail-meta">
+        <h4>metadata</h4>
+        {metaEntries.length === 0 ? (
+          <div className="log-detail-empty">No metadata</div>
+        ) : (
+          <table className="meta-table">
+            <tbody>
+              {metaEntries.map(([k, v]) => (
+                <tr key={k}>
+                  <th scope="row">{k}</th>
+                  <td>
+                    <MetaValue value={v} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <details>
+          <summary>Raw JSON</summary>
+          <pre className="log-detail-json">{JSON.stringify(entry.metadata, null, 2)}</pre>
+        </details>
+      </section>
     </div>
   );
+}
+
+function Instant({ iso }: { iso: string }) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return <>{iso}</>;
+  return (
+    <>
+      <span>{d.toLocaleString()}</span>
+      <span className="log-detail-utc">{iso}</span>
+      <RelativeTime iso={iso} />
+    </>
+  );
+}
+
+function MetaValue({ value }: { value: unknown }) {
+  if (value !== null && typeof value === 'object') {
+    return <pre className="meta-json">{JSON.stringify(value, null, 2)}</pre>;
+  }
+  const kind = value === null ? 'null' : typeof value;
+  return <span className={`meta-${kind}`}>{String(value)}</span>;
 }
 
 function RelativeTime({ iso }: { iso: string }) {
