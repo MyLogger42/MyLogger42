@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { LogEntry } from '../api/types';
 import { LevelBadge } from './LevelBadge';
+import { MetaCodeBlock } from './MetaCodeBlock';
+import { classifyMetaValue, type ClassifiedMeta } from './metaFormat';
 
 interface Props {
   entry: LogEntry;
@@ -18,6 +20,21 @@ export function LogDetail({ entry, onClose }: Props) {
   const [copied, setCopied] = useState<CopyTarget | null>(null);
   const metadata = entry.metadata ?? {};
   const metaEntries = Object.entries(metadata);
+
+  const stackEntries: Array<{ key: string; classified: ClassifiedMeta }> = [];
+  const blockEntries: Array<{ key: string; classified: ClassifiedMeta }> = [];
+  const scalarEntries: Array<{ key: string; value: unknown }> = [];
+
+  for (const [key, value] of metaEntries) {
+    const classified = classifyMetaValue(key, value);
+    if (classified.kind === 'stacktrace') {
+      stackEntries.push({ key, classified });
+    } else if (classified.kind === 'scalar') {
+      scalarEntries.push({ key, value });
+    } else {
+      blockEntries.push({ key, classified });
+    }
+  }
 
   const tsMs = Date.parse(entry.timestamp);
   const receivedMs = Date.parse(entry.receivedAt);
@@ -77,23 +94,42 @@ export function LogDetail({ entry, onClose }: Props) {
 
       <pre className="log-detail-message">{entry.message}</pre>
 
+      {stackEntries.length > 0 ? (
+        <section className="log-detail-stacks" aria-label="Stack trace">
+          {stackEntries.map(({ key, classified }) => (
+            <MetaCodeBlock key={key} label={key} classified={classified} />
+          ))}
+        </section>
+      ) : null}
+
       <section className="log-detail-meta">
         <h4>metadata</h4>
         {metaEntries.length === 0 ? (
           <div className="log-detail-empty">No metadata</div>
         ) : (
-          <table className="meta-table">
-            <tbody>
-              {metaEntries.map(([k, v]) => (
-                <tr key={k}>
-                  <th scope="row">{k}</th>
-                  <td>
-                    <MetaValue value={v} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            {scalarEntries.length > 0 ? (
+              <table className="meta-table">
+                <tbody>
+                  {scalarEntries.map(({ key, value }) => (
+                    <tr key={key}>
+                      <th scope="row">{key}</th>
+                      <td>
+                        <MetaValue value={value} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+            {blockEntries.length > 0 ? (
+              <div className="log-detail-blocks">
+                {blockEntries.map(({ key, classified }) => (
+                  <MetaCodeBlock key={key} label={key} classified={classified} />
+                ))}
+              </div>
+            ) : null}
+          </>
         )}
         <details>
           <summary>Raw JSON</summary>
